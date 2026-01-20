@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>花粉警戒対策 - 愛媛県 西条市</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .animate-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="max-w-md mx-auto min-h-screen shadow-2xl bg-slate-50 relative overflow-x-hidden pb-24">
+
+    <!-- Header -->
+    <header class="px-6 py-4 bg-slate-50 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center gap-2">
+            <div class="bg-white p-2.5 rounded-2xl shadow-sm border border-gray-100">
+                <i data-lucide="map-pin" class="text-blue-500 w-5 h-5"></i>
+            </div>
+            <div>
+                <h1 class="text-[10px] font-bold text-gray-400 tracking-wide uppercase leading-none mb-1">現在地</h1>
+                <p class="text-sm font-black text-gray-800 leading-none">愛媛県 西条市</p>
+            </div>
+        </div>
+        <div class="text-right">
+            <div class="flex items-center gap-1 justify-end text-gray-400 mb-1">
+                <i data-lucide="clock" class="w-3 h-3"></i>
+                <span class="text-[10px] font-bold">10:30 更新</span>
+            </div>
+            <p id="current-date-display" class="text-sm font-black text-gray-800 leading-none">1/13 (今日)</p>
+        </div>
+    </header>
+
+    <main class="px-6" id="app-content">
+        <!-- Content will be injected by JavaScript -->
+    </main>
+
+    <!-- Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/90 backdrop-blur-xl border-t border-gray-100 px-10 py-5 flex justify-between items-center z-30">
+        <button onclick="changeView('home')" id="nav-home" class="flex flex-col items-center gap-1.5 transition-all text-gray-300">
+            <i data-lucide="home" class="w-6 h-6"></i>
+            <span class="text-[10px] font-bold">ホーム</span>
+        </button>
+        <button onclick="changeView('details')" id="nav-details" class="flex flex-col items-center gap-1.5 transition-all text-gray-300">
+            <i data-lucide="shield-alert" class="w-6 h-6"></i>
+            <span class="text-[10px] font-bold">対策</span>
+        </button>
+        <button onclick="changeView('items')" id="nav-items" class="flex flex-col items-center gap-1.5 transition-all text-gray-300">
+            <i data-lucide="briefcase" class="w-6 h-6"></i>
+            <span class="text-[10px] font-bold">持ち物</span>
+        </button>
+    </nav>
+
+    <script>
+        // Data Definitions
+        const POLLEN_LEVELS = {
+            HIGH: {
+                color: 'bg-red-500',
+                textColor: 'text-red-500',
+                lightColor: 'bg-red-50',
+                borderColor: 'border-red-200',
+                label: '多い',
+                warningText: '厳重な対策が必要です',
+                advice: '非常に危険な飛散量です。外出時は「防花粉」素材の服を選び、帰宅後は玄関外で花粉を払い、即シャワーを浴びて付着をゼロにしましょう。窓は絶対に開けないでください。'
+            },
+            MEDIUM: {
+                color: 'bg-orange-500',
+                textColor: 'text-orange-500',
+                lightColor: 'bg-orange-50',
+                borderColor: 'border-orange-200',
+                label: '少し多い',
+                warningText: '対策が必要です',
+                advice: '標準的な対策（マスク・眼鏡）は必須です。昼前から午後のピーク時の外出を避け、洗濯物の外干しは控えましょう。帰宅後の鼻うがいと点眼で粘膜のケアを徹底してください。'
+            },
+            LOW: {
+                color: 'bg-sky-400',
+                textColor: 'text-sky-500',
+                lightColor: 'bg-sky-50',
+                borderColor: 'border-sky-200',
+                label: '少ない',
+                warningText: '注意と少しの対策が必要',
+                advice: '飛散はわずかですが、敏感な方は症状が出始める量です。軽いマスク着用を推奨します。また、翌日の大量飛散に備えて空気清浄機のフィルター掃除など「予防」を行うのに適した日です。'
+            }
+        };
+
+        const DAILY_FORECAST = [
+            { day: '今日', date: '1/13', level: 'HIGH', label: '花粉が多い', sugi: 85, hinoki: 15, peaks: { sugi: '12時〜15時', hinoki: '15時〜18時' } },
+            { day: '明日', date: '1/14', level: 'MEDIUM', label: '少し多い', sugi: 60, hinoki: 40, peaks: { sugi: '11時〜14時', hinoki: '14時〜17時' } },
+            { day: '木', date: '1/15', level: 'LOW', label: '少ない', sugi: 30, hinoki: 70, peaks: { sugi: '10時〜12時', hinoki: '13時〜16時' } },
+            { day: '金', date: '1/16', level: 'HIGH', label: '花粉が多い', sugi: 90, hinoki: 10, peaks: { sugi: '11時〜15時', hinoki: '16時〜19時' } }
+        ];
+
+        let currentIndex = 0;
+        let currentView = 'home';
+
+        function init() {
+            render();
+            lucide.createIcons();
+        }
+
+        function changeDay(index) {
+            currentIndex = index;
+            render();
+        }
+
+        function changeView(view) {
+            currentView = view;
+            render();
+        }
+
+        function render() {
+            const forecast = DAILY_FORECAST[currentIndex];
+            const levelData = POLLEN_LEVELS[forecast.level];
+            const content = document.getElementById('app-content');
+            
+            // Update Header Date
+            document.getElementById('current-date-display').innerText = `${forecast.date} (${forecast.day})`;
+
+            // Update Nav State
+            ['home', 'details', 'items'].forEach(v => {
+                const btn = document.getElementById(`nav-${v}`);
+                if (currentView === v) {
+                    btn.className = `flex flex-col items-center gap-1.5 transition-all ${levelData.textColor} scale-110 font-black`;
+                } else {
+                    btn.className = `flex flex-col items-center gap-1.5 transition-all text-gray-300`;
+                }
+            });
+
+            if (currentView === 'home') {
+                content.innerHTML = `
+                    <div class="animate-in">
+                        <!-- Date Selector -->
+                        <div class="mt-4 flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+                            ${DAILY_FORECAST.map((item, idx) => `
+                                <button onclick="changeDay(${idx})" class="flex-shrink-0 flex flex-col items-center p-3 rounded-2xl border transition-all min-w-[80px] ${currentIndex === idx ? levelData.color + ' border-transparent text-white shadow-md transform scale-105' : 'bg-white border-gray-100 text-gray-500'}">
+                                    <span class="text-[10px] font-bold opacity-80">${item.day}</span>
+                                    <span class="text-sm font-black">${item.date}</span>
+                                    <div class="mt-1 w-2 h-2 rounded-full ${currentIndex === idx ? 'bg-white' : POLLEN_LEVELS[item.level].color}"></div>
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <!-- Main Banner -->
+                        <div class="mt-4 rounded-3xl ${levelData.color} p-6 text-center shadow-lg relative overflow-hidden transition-colors duration-500">
+                            <p class="text-white/80 text-sm font-medium mb-1">${forecast.day}の花粉量</p>
+                            <h2 class="text-white text-4xl font-black mb-3 tracking-tight">${forecast.label}</h2>
+                            <div class="inline-flex items-center px-4 py-1.5 bg-white/20 rounded-full text-white text-sm backdrop-blur-sm">
+                                <span class="font-bold">${levelData.warningText}</span>
+                            </div>
+                        </div>
+
+                        <!-- Breakdown -->
+                        <div class="mt-6 p-5 bg-white rounded-2xl border border-gray-100 shadow-sm">
+                            <h3 class="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
+                                <i data-lucide="bar-chart-3" class="text-emerald-500 w-4 h-4"></i>内訳と飛散ピーク
+                            </h3>
+                            <div class="space-y-5">
+                                <div>
+                                    <div class="flex justify-between text-xs font-bold mb-1.5">
+                                        <span class="text-emerald-700">スギ花粉</span>
+                                        <span class="text-gray-500">${forecast.sugi}%</span>
+                                    </div>
+                                    <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                                        <div class="h-full bg-emerald-500" style="width: ${forecast.sugi}%"></div>
+                                    </div>
+                                    <p class="mt-1.5 text-[11px] text-gray-500">ピーク：<span class="font-bold text-gray-700">${forecast.peaks.sugi}</span></p>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs font-bold mb-1.5">
+                                        <span class="text-orange-700">ヒノキ花粉</span>
+                                        <span class="text-gray-500">${forecast.hinoki}%</span>
+                                    </div>
+                                    <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                                        <div class="h-full bg-orange-400" style="width: ${forecast.hinoki}%"></div>
+                                    </div>
+                                    <p class="mt-1.5 text-[11px] text-gray-500">ピーク：<span class="font-bold text-gray-700">${forecast.peaks.hinoki}</span></p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Advice -->
+                        <div class="mt-4 p-5 bg-white rounded-2xl border border-gray-100 shadow-sm flex items-start gap-4">
+                            <div class="p-3 rounded-xl ${levelData.lightColor} ${levelData.textColor} flex-shrink-0">
+                                <i data-lucide="info" class="w-6 h-6"></i>
+                            </div>
+                            <div class="flex-1 text-left">
+                                <p class="font-bold text-gray-800 text-sm">重点アドバイス</p>
+                                <p class="text-gray-600 text-[13px] mt-1.5 leading-relaxed font-medium">${levelData.advice}</p>
+                            </div>
+                        </div>
+
+                        <button onclick="changeView('details')" class="mt-4 w-full flex items-center justify-between p-4 bg-white rounded-2xl border border-gray-100 shadow-sm hover:bg-gray-50 transition-colors">
+                            <div class="flex items-center gap-3 text-gray-700 font-bold">
+                                <div class="p-2 rounded-lg ${levelData.lightColor} ${levelData.textColor}">
+                                    <i data-lucide="shield-alert" class="w-5 h-5"></i>
+                                </div>
+                                <span>具体的な対策を確認する</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="text-gray-300 w-5 h-5"></i>
+                        </button>
+                    </div>
+                `;
+            } else if (currentView === 'details') {
+                content.innerHTML = `
+                    <div class="animate-in">
+                        <div class="flex items-center gap-3 mb-6 mt-4">
+                            <button onclick="changeView('home')" class="p-2 -ml-2 text-gray-400 hover:text-gray-600 transition-colors">
+                                <i data-lucide="chevron-left" class="w-6 h-6"></i>
+                            </button>
+                            <h3 class="text-xl font-black text-gray-800">詳しい対策</h3>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex items-center gap-3 p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
+                                <i data-lucide="check-circle-2" class="${levelData.textColor} w-5 h-5"></i>
+                                <span class="text-gray-700 text-sm font-medium">外出は必要最小限に留める</span>
+                            </div>
+                            <div class="flex items-center gap-3 p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
+                                <i data-lucide="check-circle-2" class="${levelData.textColor} w-5 h-5"></i>
+                                <span class="text-gray-700 text-sm font-medium">高機能マスクを隙間なく着用</span>
+                            </div>
+                            <div class="flex items-center gap-3 p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
+                                <i data-lucide="check-circle-2" class="${levelData.textColor} w-5 h-5"></i>
+                                <span class="text-gray-700 text-sm font-medium">花粉ガード用ゴーグルを装着</span>
+                            </div>
+                            <div class="flex items-center gap-3 p-4 bg-white rounded-xl border border-gray-100 shadow-sm">
+                                <i data-lucide="check-circle-2" class="${levelData.textColor} w-5 h-5"></i>
+                                <span class="text-gray-700 text-sm font-medium">ツルツルした素材の上着を着用</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (currentView === 'items') {
+                content.innerHTML = `
+                    <div class="animate-in">
+                        <div class="flex items-center gap-3 mb-6 mt-4">
+                            <button onclick="changeView('home')" class="p-2 -ml-2 text-gray-400 hover:text-gray-600 transition-colors">
+                                <i data-lucide="chevron-left" class="w-6 h-6"></i>
+                            </button>
+                            <h3 class="text-xl font-black text-gray-800">持ち物チェック</h3>
+                        </div>
+                        <div class="grid gap-3">
+                            <div class="p-4 bg-white rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <p class="font-bold text-gray-800">水に流せるティッシュ</p>
+                                    <p class="text-xs text-gray-500 mt-0.5">多めに用意</p>
+                                </div>
+                                <i data-lucide="check-circle-2" class="text-gray-200 w-6 h-6"></i>
+                            </div>
+                            <div class="p-4 bg-white rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <p class="font-bold text-gray-800">予備の新しいマスク</p>
+                                    <p class="text-xs text-gray-500 mt-0.5">交換用</p>
+                                </div>
+                                <i data-lucide="check-circle-2" class="text-gray-200 w-6 h-6"></i>
+                            </div>
+                            <div class="p-4 bg-white rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
+                                <div>
+                                    <p class="font-bold text-gray-800">点眼薬・点鼻薬</p>
+                                    <p class="text-xs text-gray-500 mt-0.5">必須アイテム</p>
+                                </div>
+                                <i data-lucide="check-circle-2" class="text-gray-200 w-6 h-6"></i>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            lucide.createIcons();
+        }
+
+        // Initialize on load
+        window.onload = init;
+    </script>
+</body>
+</html>
